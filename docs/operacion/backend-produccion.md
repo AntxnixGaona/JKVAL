@@ -23,13 +23,13 @@ copian automáticamente a la base remota. Las migraciones crean las tablas.
 ## Verificación después del despliegue
 
 1. Abrir la web y comprobar estilos, recursos 3D y ausencia de errores.
-2. Entrenar con un alias de prueba y terminar la sesión.
+2. Registrar una cuenta con contraseña, iniciar sesión y entrenar y terminar la sesión.
 3. Verificar el POST a /api/entrenamientos/ y el mensaje de guardado.
 4. Abrir el historial y comprobar que conserva la sesión después de recargar.
 5. Reiniciar el servicio y comprobar que el registro persiste en PostgreSQL.
 
 No confundir el servicio Django con GitHub Pages, que continúa siendo estático.
-Los alias actuales no son cuentas privadas y el historial es compartido.
+Las cuentas del Aim Trainer usan contraseñas cifradas con hash por Django y un historial privado ligado al usuario. Los resultados antiguos sin usuario no se asignan automáticamente.
 La configuración del código no implica que exista un servicio ya desplegado.
 
 ## Seguridad y Render
@@ -43,7 +43,7 @@ El build existente instala `requirements-production.txt`. Producción rechazará
 
 Render termina TLS en su balanceador y reenvía HTTP al servicio. Comprobar con soporte/configuración de Render qué rango identifica al proxy inmediato y que sobrescribe X-Forwarded-Proto. No deducir confianza de una cabecera enviada por el cliente. La carpeta local no contiene esta garantía de infraestructura.
 
-Después del despliegue, verificar HTTPS sin bucles de redirección, HTTP redirigido a HTTPS, `/salud/`, login de notas y respuesta 429 al superar límites. Verificar Redis con al menos dos workers. El limitador actual usa REMOTE_ADDR y puede agrupar visitantes detrás del proxy; extraer la IP del visitante requiere verificar primero la cadena de proxies y el saneamiento de X-Forwarded-For.
+Después del despliegue, verificar HTTPS sin bucles de redirección, HTTP redirigido a HTTPS, `/salud/`, login del Aim Trainer y respuesta 429 al superar límites. Verificar Redis con al menos dos workers. El limitador actual usa REMOTE_ADDR y puede agrupar visitantes detrás del proxy; extraer la IP del visitante requiere verificar primero la cadena de proxies y el saneamiento de X-Forwarded-For.
 
 Referencia: https://render.com/docs/web-services
 

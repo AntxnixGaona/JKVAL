@@ -1,3 +1,4 @@
+from django.contrib.auth.decorators import login_required
 from urllib.parse import urlencode
 import logging
 
@@ -402,6 +403,10 @@ def estadisticas(request):
 
 @require_safe
 def aim_trainer(request):
+    if getattr(settings, "STATIC_BUILD", False):
+        return render(request, "core/aim_static.html")
+    if not request.user.is_authenticated:
+        return redirect("core:aim_login")
     return render(request, "core/aim_trainer.html", {"page_title": "Aim trainer"})
 
 
@@ -644,6 +649,8 @@ def player_stats_view(request, name: str, tag: str):
 
 @require_http_methods(["POST"])
 def training_save(request):
+    if not request.user.is_authenticated:
+        return JsonResponse({"error": "Inicia sesión para guardar tu score."}, status=401)
     import json
     import uuid
     import math
@@ -651,7 +658,9 @@ def training_save(request):
     try:
         data = json.loads(request.body)
         sid = uuid.UUID(data['session_id'])
-        player = data['player'].strip()
+        player = request.user.username
+        if str(data.get('account_id')) != str(request.user.pk):
+            return JsonResponse({'error': 'La cuenta de esta partida no coincide. Vuelve a iniciar sesión.'}, status=403)
         if not player or len(player) > 40:
             raise ValueError()
         for key in ('shots', 'hits', 'kills', 'headshots'):
@@ -667,15 +676,18 @@ def training_save(request):
     except (ValueError, KeyError, TypeError, AttributeError):
         return JsonResponse({'error': 'Resultado inválido.'}, status=400)
     fields = {key: data[key] for key in ('mode','arena','weapon','shots','hits','kills','headshots')}
-    result, created = TrainingResult.objects.get_or_create(session_id=sid, defaults={**fields, 'player':player, 'duration':duration})
+    result, created = TrainingResult.objects.get_or_create(session_id=sid, defaults={**fields, 'player':player, 'user':request.user, 'duration':duration})
+    if result.user_id != request.user.pk:
+        return JsonResponse({'error': 'Esta partida pertenece a otra cuenta.'}, status=403)
     return JsonResponse({'id':result.pk, 'saved':True}, status=201 if created else 200)
 
 
 @require_safe
+@login_required(login_url="core:aim_login")
 def training_history(request):
     from .models import TrainingResult
-    player = request.GET.get('player', '').strip()[:40]
-    rows = list(TrainingResult.objects.filter(player=player)[:100]) if player else []
+    player = request.user.username
+    rows = list(TrainingResult.objects.filter(user=request.user)[:100])
     total_shots = sum(r.shots for r in rows)
     return render(request, 'core/training_history.html', {
         'page_title':'Mi progreso', 'player':player, 'results':rows,

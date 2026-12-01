@@ -6,8 +6,10 @@
   <p>Afina la mira, controla las ráfagas y practica cómo salir de una cobertura.</p>
   <div class="aim-layout">
     <aside class="aim-settings" aria-label="Configuración de práctica">
-      <label>Tu usuario o alias<input id="aim-player" maxlength="40" required placeholder="Escribe tu alias"></label>
-      <p class="aim-small">Usa siempre el mismo alias para consultar tu progreso. Es un registro local compartido, sin contraseña.</p>
+      <label>Cuenta de Aim Trainer<input id="aim-player" value="{{ user.username }}" data-account-id="{{ user.pk }}" readonly></label>
+      <p class="aim-small">Tus puntuaciones se guardan en tu cuenta.</p>
+      <a href="{% url 'core:aim_account' %}">Gestionar mi cuenta</a>
+      <form method="post" action="{% url 'core:aim_logout' %}">{% csrf_token %}<button class="btn btn--ghost">Cerrar sesión</button></form>
       {% if not static_build %}<form id="aim-save-config" data-url="{% url 'core:training_save' %}">{% csrf_token %}</form><a id="aim-history" href="{% url 'core:training_history' %}">Consultar mi progreso</a>{% endif %}
       <button id="aim-start" class="btn btn--primary" type="button">COMENZAR</button>
       <button id="aim-finish" class="btn btn--primary" type="button">TERMINAR Y GUARDAR</button>

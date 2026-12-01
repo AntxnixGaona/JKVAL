@@ -146,6 +146,7 @@ class TrackerPlayerMatch(models.Model):
 
 
 class TrainingResult(models.Model):
+    user = models.ForeignKey("auth.User", null=True, blank=True, on_delete=models.CASCADE, related_name="training_results")
     session_id = models.UUIDField(unique=True)
     player = models.CharField(max_length=40, db_index=True)
     mode = models.CharField(max_length=16)

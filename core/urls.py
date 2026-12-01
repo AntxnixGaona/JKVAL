@@ -1,3 +1,4 @@
+from . import aim_accounts
 from django.urls import path
 from django.views.generic import RedirectView
 
@@ -6,7 +7,10 @@ from . import views
 app_name = "core"
 
 urlpatterns = [
-    path("notas/", views.notes, name="notes"),
+    path("aim/cuenta/", aim_accounts.account, name="aim_account"),
+    path("aim/registro/", aim_accounts.register, name="aim_register"),
+    path("aim/login/", aim_accounts.signin, name="aim_login"),
+    path("aim/logout/", aim_accounts.signout, name="aim_logout"),
     path("api/entrenamientos/", views.training_save, name="training_save"),
     path("mi-progreso/", views.training_history, name="training_history"),
     path(
@@ -30,10 +34,8 @@ urlpatterns = [
     path("estadisticas/", views.estadisticas, name="estadisticas"),
 
     # RUTA DEL BUSCADOR
-    path("player/buscar/", views.search_player, name="search_player"),
 
     # RUTA DEL TRACKER
-    path("player/<str:name>/<str:tag>/", views.player_stats_view, name="player_stats"),
 
     path("aim-trainer/", views.aim_trainer, name="aim_trainer"),
     path("practicas/", views.practices, name="practices"),

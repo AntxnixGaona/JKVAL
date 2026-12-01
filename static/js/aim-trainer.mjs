@@ -19,11 +19,11 @@ function init(){
   let yaw=0,pitch=0,velocity=new T.Vector3(),elapsed=0,lastShot=-100,reloadEnd=0,active=false,started=false,trigger=false,raw='';
   let sessionId=null,sessionPlayer='',finished=false,saving=false;
   let previous=performance.now(),feedbackUntil=0,hitTimes=[],pendingPeek=null;
-  const pendingKey='jkval-aim-pending-v1';
+  const pendingKey='jkval-aim-pending-v2-'+$('player').dataset.accountId;
   let pending=[];
-  try{pending=JSON.parse(localStorage.getItem(pendingKey)||'[]');if(!Array.isArray(pending))pending=[];$('player').value=localStorage.getItem('jkval-aim-player')||'';}catch{}
+  try{pending=JSON.parse(localStorage.getItem(pendingKey)||'[]');if(!Array.isArray(pending))pending=[];}catch{}
   function storePending(){try{localStorage.setItem(pendingKey,JSON.stringify(pending));}catch{$('save-status').textContent='Almacenamiento local no disponible. Mantén esta página abierta hasta guardar.';}}
-  function historyLink(){const link=$('history');if(link)link.href='/mi-progreso/?player='+encodeURIComponent($('player').value.trim());}
+  function historyLink(){const link=$('history');if(link)link.href='/mi-progreso/';}
   $('player').addEventListener('input',historyLink);historyLink();
   async function flush(){
     if(saving||!pending.length)return;
@@ -37,7 +37,7 @@ function init(){
   function finish(){
     if(!started||finished||elapsed<=0)return;
     finished=true;active=false;trigger=false;document.exitPointerLock?.();summary();
-    pending.push({session_id:sessionId,player:sessionPlayer,mode:$('mode').value,arena:$('map').value,weapon:$('weapon').value,shots,hits,kills,headshots:heads,duration:elapsed});storePending();flush();
+    pending.push({account_id:$('player').dataset.accountId,session_id:sessionId,player:sessionPlayer,mode:$('mode').value,arena:$('map').value,weapon:$('weapon').value,shots,hits,kills,headshots:heads,duration:elapsed});storePending();flush();
     $('message').textContent='Sesión terminada. Consulta tu progreso o inicia otra.';
     for(const id of controls)$(id).disabled=false;$('player').disabled=false;
   }
