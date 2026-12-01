@@ -1,3 +1,4 @@
+import {createVisuals} from './aim-visuals.mjs';
 import * as T from '../vendor/three.module.js';
 import {RAD,clamp,turn,cm360,verticalFov,recoil,maps} from './aim-core.mjs';
 const $=id=>document.getElementById('aim-'+id), canvas=$('canvas');
@@ -6,11 +7,10 @@ let renderer;
 try {renderer=new T.WebGLRenderer({canvas,antialias:true});} catch { $('message').textContent='No se pudo iniciar WebGL. Prueba un navegador con aceleración gráfica.'; $('start').disabled=true; }
 if(renderer) init();
 function init(){
-  renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));renderer.setClearColor(0x343b4b);
-  renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap;renderer.outputColorSpace=T.SRGBColorSpace;renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=1.15;
-  const scene=new T.Scene();scene.fog=new T.Fog(0x343b4b,35,95);
-  scene.add(new T.HemisphereLight(0xeaf2ff,0x828b9e,2.4));const sun=new T.DirectionalLight(0xffffff,2.6);sun.position.set(-8,25,12);scene.add(sun);sun.castShadow=true;sun.shadow.mapSize.set(1024,1024);sun.shadow.camera.left=-35;sun.shadow.camera.right=35;sun.shadow.camera.top=35;sun.shadow.camera.bottom=-35;sun.shadow.camera.far=90;sun.shadow.bias=-.001;
+  const scene=new T.Scene();
   const camera=new T.PerspectiveCamera(70,1,.05,120);camera.rotation.order='YXZ';scene.add(camera);
+  const visuals=createVisuals(renderer,scene,camera);
+  window.addEventListener('pagehide',event=>{if(!event.persisted)visuals.dispose();});
   const gun=new T.Group();camera.add(gun);gun.position.set(.25,-.24,-.48);gun.scale.setScalar(.75);
   const muzzle=new T.Mesh(new T.SphereGeometry(.04,8,6),new T.MeshBasicMaterial({color:0xffcc77}));muzzle.position.set(0,.02,-.44);gun.add(muzzle);muzzle.visible=false;
   for(const [w,h,d,x,y,z] of [[.10,.09,.38,0,0,0],[.035,.035,.25,0,.02,-.3],[.07,.15,.08,0,-.10,.06]]){const part=new T.Mesh(new T.BoxGeometry(w,h,d),new T.MeshStandardMaterial({color:0x343048,roughness:.6}));part.position.set(x,y,z);gun.add(part);}
@@ -45,9 +45,9 @@ function init(){
   // Audio breve sintetizado: no depende de archivos ni descargas durante la partida.
   let audio;
   function sound(hit=false){try{audio??=new AudioContext();const osc=audio.createOscillator(),gain=audio.createGain();osc.type=hit?'sine':'triangle';osc.frequency.setValueAtTime(hit?950:140,audio.currentTime);osc.frequency.exponentialRampToValueAtTime(hit?600:45,audio.currentTime+.06);gain.gain.setValueAtTime(.035,audio.currentTime);gain.gain.exponentialRampToValueAtTime(.001,audio.currentTime+.08);osc.connect(gain).connect(audio.destination);osc.start();osc.stop(audio.currentTime+.08);}catch{}}
-  const mat=new T.MeshStandardMaterial({color:0xdde1e8,roughness:.92});
-  const targetMat=new T.MeshStandardMaterial({color:0x7546dd,roughness:.8});
-  const headMat=new T.MeshStandardMaterial({color:0xff9565,roughness:.6});
+  const mat=new T.MeshStandardMaterial({color:0x58657a,roughness:.82,metalness:.12,envMapIntensity:.35});
+  const targetMat=new T.MeshStandardMaterial({color:0x8054db,emissive:0x8952ed,emissiveIntensity:3.6,roughness:.38,metalness:.15,envMapIntensity:.4});
+  const headMat=new T.MeshStandardMaterial({color:0xffb082,emissive:0xff8850,emissiveIntensity:1.5,roughness:.45,envMapIntensity:.3});
   const capacity=()=>$('weapon').value==='phantom'?30:25;
   const number=(id,min,max,def)=>{const v=Number($(id).value);return Number.isFinite(v)?clamp(v,min,max):def;};
   const setting=()=>({sens:number('sens',.01,10,.35),dpi:number('dpi',100,32000,800),factor:number('factor',.1,5,1)});
@@ -60,18 +60,22 @@ function init(){
   function box(x,y,z,w,h,d,color){const mesh=new T.Mesh(new T.BoxGeometry(w,h,d),color?new T.MeshStandardMaterial({color,roughness:.9}):mat);mesh.position.set(x,y,z);mesh.castShadow=true;mesh.receiveShadow=true;world.add(mesh);return mesh;}
   function build(){
     dispose(world);walls=[];solid=[];targets=[];marks=[];map=maps[$('map').value];
-    const floor=box(0,-.15,0,70,.3,90,0x8993a4);walls.push(floor);
-    const grid=new T.GridHelper(80,40,0x636d80,0xa8b1bf);grid.position.y=.015;world.add(grid);
+    const floor=box(0,-.15,0,70,.3,90,0x262f40);walls.push(floor);
+    // Broad, matte lane markings remain legible without a distant line grid.
+    for(const x of [-8,0,8]){
+      const lane=new T.Mesh(new T.PlaneGeometry(.07,64),new T.MeshStandardMaterial({color:0x465065,roughness:1,envMapIntensity:.15}));
+      lane.rotation.x=-Math.PI/2;lane.position.set(x,.006,-5);world.add(lane);
+    }
     for(const b of map.boxes){const wall=box(...b);walls.push(wall);solid.push(new T.Box3().setFromObject(wall));
-      const edge=new T.LineSegments(new T.EdgesGeometry(wall.geometry),new T.LineBasicMaterial({color:0x758397}));edge.position.copy(wall.position);world.add(edge);}
+      const edge=new T.LineSegments(new T.EdgesGeometry(wall.geometry),new T.LineBasicMaterial({color:0x414d62}));edge.position.copy(wall.position);world.add(edge);}
     if($('mode').value==='spray'){
       const board=box(map.spawn[0],2,map.spawn[1]-12,7,4,.2,0xeeeeee);walls.push(board);
       const dot=new T.Mesh(new T.RingGeometry(.06,.12,32),new T.MeshBasicMaterial({color:0x6f49c8,side:T.DoubleSide}));dot.position.set(map.spawn[0],1.65,map.spawn[1]-11.88);world.add(dot);
     }else for(const [x,z] of map.targets){
       const group=new T.Group();group.position.set(x,0,z);
-      const body=new T.Mesh(new T.CylinderGeometry(.26,.30,1.15,10),targetMat);body.position.y=.84;body.castShadow=true;group.add(body);
-      const head=new T.Mesh(new T.SphereGeometry(.17,16,12),headMat);head.position.y=1.58;head.castShadow=true;group.add(head);
-      const base=new T.Mesh(new T.CylinderGeometry(.42,.42,.08,20),new T.MeshStandardMaterial({color:0x403254}));base.position.y=.04;group.add(base);
+      const body=new T.Mesh(new T.CylinderGeometry(.26,.30,1.15,32),targetMat);body.position.y=.84;body.castShadow=true;group.add(body);
+      const head=new T.Mesh(new T.SphereGeometry(.17,24,16),headMat);head.position.y=1.58;head.castShadow=true;group.add(head);
+      const base=new T.Mesh(new T.CylinderGeometry(.42,.42,.08,20),new T.MeshStandardMaterial({color:0x222638,roughness:.6,metalness:.3}));base.position.y=.04;group.add(base);
       const t={group,body,head,x,z,hp:100,respawn:0,visibleSince:null};body.userData.target=t;head.userData.target=t;head.userData.head=true;targets.push(t);world.add(group);
     }
     $('map-hint').textContent=map.hint;reset();
@@ -146,7 +150,7 @@ function init(){
     c.fillStyle='#68ffd6';c.beginPath();c.arc(px(camera.position.x),pz(camera.position.z),3,0,Math.PI*2);c.fill();
     c.strokeStyle='#68ffd6';c.beginPath();c.moveTo(px(camera.position.x),pz(camera.position.z));c.lineTo(px(camera.position.x)-Math.sin(yaw)*11,pz(camera.position.z)-Math.cos(yaw)*11);c.stroke();
   }
-  function resize(){const w=canvas.clientWidth,h=canvas.clientHeight;renderer.setSize(w,h,false);camera.aspect=w/h;camera.fov=verticalFov(camera.aspect);camera.updateProjectionMatrix();}
+  function resize(){const w=Math.max(1,canvas.clientWidth),h=Math.max(1,canvas.clientHeight);visuals.resize(w,h);camera.aspect=w/h;camera.fov=verticalFov(camera.aspect);camera.updateProjectionMatrix();}
   new ResizeObserver(resize).observe($('stage'));save();build();resize();
   function frame(now){requestAnimationFrame(frame);const dt=Math.min((now-previous)/1000,.04);previous=now;
     if(active){elapsed+=dt;move(dt);if(pendingPeek&&elapsed>=pendingPeek.at){pendingPeek.target.respawn=elapsed;pendingPeek=null;}if(reloadEnd&&elapsed>=reloadEnd){ammo=capacity();reloadEnd=0;}
@@ -164,7 +168,7 @@ function init(){
     gun.rotation.x=Math.exp(-Math.max(0,elapsed-lastShot)*24)*.12;
     camera.rotation.set(pitch,yaw,0);const bob=active?Math.sin(elapsed*10)*Math.min(velocity.length()/5.4,1)*.008:0;
     gun.position.y=-.24+bob;gun.position.z=-.48+Math.exp(-Math.max(0,elapsed-lastShot)*24)*.025;
-    renderer.render(scene,camera);if(Math.floor(now/100)!==Math.floor((now-dt*1000)/100))minimap();
+    visuals.render(dt);if(Math.floor(now/100)!==Math.floor((now-dt*1000)/100))minimap();
   }
   requestAnimationFrame(frame);
 }
