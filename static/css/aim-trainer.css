@@ -8,3 +8,20 @@ body:has(.aim-page)::after{display:none}
 
 .aim-settings { max-height: 720px; overflow-y: auto; scrollbar-width: thin; }
 @media(max-width: 800px){ .aim-settings { max-height: none; } }
+
+/* Local Rajdhani: no external font requests or CSP exceptions. */
+@font-face{font-family:'Rajdhani';src:url('../fonts/rajdhani/Rajdhani-Medium.ttf') format('truetype');font-weight:500;font-style:normal;font-display:swap}
+.aim-stage{background:#0a0a1a;border-color:#26364a}
+.aim-hud{top:18px;left:20px;right:20px;font-family:'Rajdhani',sans-serif;font-size:22px;font-weight:500;letter-spacing:.06em;color:#fff;font-variant-numeric:tabular-nums;align-items:flex-start}
+.aim-hud span{display:flex;flex-direction:column;gap:3px;min-width:88px;padding:9px 14px;color:#00f0ff;background:linear-gradient(180deg,#09101de6,#09101d80);border-top:1px solid #00f0ff55;border-radius:2px;text-align:center;line-height:1.15}
+.aim-hud span::before{font-size:12px;letter-spacing:.14em;color:#fff}
+#aim-clock::before{content:'TIEMPO'}
+#aim-score::before{content:'OBJETIVOS'}
+#aim-ammo::before{content:'MUNICIÓN'}
+.aim-crosshair{font-size:0;width:12px;height:12px;text-shadow:none}
+.aim-crosshair::before,.aim-crosshair::after{content:'';position:absolute;background:#00f0ff;box-shadow:0 0 2px #000}
+.aim-crosshair::before{width:12px;height:1px;top:5.5px;left:0}
+.aim-crosshair::after{height:12px;width:1px;left:5.5px;top:0}
+.aim-minimap{top:100px}
+.aim-message{inset:auto 12% 18px;font-size:14px;background:#080d19d9;border-color:#34415b;padding:12px}
+@media(max-width:480px){.aim-hud{left:8px;right:8px;font-size:18px;gap:4px}.aim-hud span{min-width:0;padding:8px}.aim-hud span::before{font-size:10px}.aim-message{inset:auto 5% 12px}}

@@ -9,21 +9,15 @@ import {RoomEnvironment} from '../vendor/three-addons/environments/RoomEnvironme
 
 /** Local lighting and HDR postprocessing; no network assets or inline shaders in HTML. */
 export function createVisuals(renderer, scene, camera) {
-  renderer.setClearColor(0x101725);
+  renderer.setClearColor(0x0a0a1a);
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = T.PCFSoftShadowMap;
   renderer.outputColorSpace = T.SRGBColorSpace;
   renderer.toneMapping = T.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1;
-  scene.fog = new T.Fog(0x101725, 24, 78);
+  scene.fog = new T.Fog(0x0a0a1a, 16, 58);
 
-  const sky = document.createElement('canvas'); sky.width = 2; sky.height = 256;
-  const ctx = sky.getContext('2d');
-  const gradient = ctx.createLinearGradient(0, 0, 0, 256);
-  gradient.addColorStop(0, '#080d18'); gradient.addColorStop(.65, '#172337'); gradient.addColorStop(1, '#101725');
-  ctx.fillStyle = gradient; ctx.fillRect(0, 0, 2, 256);
-  const background = new T.CanvasTexture(sky); background.colorSpace = T.SRGBColorSpace;
-  scene.background = background;
+  scene.background = new T.Color(0x0a0a1a);
 
   const pmrem = new T.PMREMGenerator(renderer);
   const room = new RoomEnvironment();
@@ -31,9 +25,9 @@ export function createVisuals(renderer, scene, camera) {
   scene.environment = environment.texture;
   room.dispose(); pmrem.dispose();
 
-  scene.add(new T.AmbientLight(0x879abe, .18));
-  scene.add(new T.HemisphereLight(0xbed5ff, 0x141420, .7));
-  const key = new T.DirectionalLight(0xdce8ff, 2.4);
+  scene.add(new T.AmbientLight(0x4069bb, .16));
+  scene.add(new T.HemisphereLight(0x8ba8df, 0x080812, .25));
+  const key = new T.DirectionalLight(0xffffff, 1.6);
   key.position.set(-16, 28, 12); key.target.position.set(0, 0, -8);
   key.castShadow = true; key.shadow.mapSize.set(2048, 2048);
   Object.assign(key.shadow.camera, {left:-36,right:36,top:36,bottom:-36,near:1,far:100});
@@ -66,7 +60,7 @@ export function createVisuals(renderer, scene, camera) {
     dispose() {
       if (disposed) return; disposed = true;
       for (const pass of [renderPass,bloom,output,aa]) pass?.dispose();
-      composer?.dispose(); environment.dispose(); background.dispose(); key.shadow.dispose();
+      composer?.dispose(); environment.dispose(); key.shadow.dispose();
     },
   };
 }

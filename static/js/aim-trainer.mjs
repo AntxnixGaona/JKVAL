@@ -1,6 +1,7 @@
+import {cameraDelta,pitchLimit,targetOffset,popScale,clearTargetPosition} from './aim-targets.mjs';
 import {createVisuals} from './aim-visuals.mjs';
 import * as T from '../vendor/three.module.js';
-import {RAD,clamp,turn,cm360,verticalFov,recoil,maps} from './aim-core.mjs';
+import {RAD,clamp,verticalFov,recoil,maps} from './aim-core.mjs';
 const $=id=>document.getElementById('aim-'+id), canvas=$('canvas');
 const controls=['map','mode','weapon','sens','dpi','factor','recoil','duration'];
 let renderer;
@@ -18,7 +19,7 @@ function init(){
   const desiredVelocity=new T.Vector3();const keys=new Set();let walls=[],solid=[],targets=[],marks=[],map,shot=0,ammo=25,shots=0,hits=0,kills=0,heads=0,movingShots=0;
   let yaw=0,pitch=0,velocity=new T.Vector3(),elapsed=0,lastShot=-100,reloadEnd=0,active=false,started=false,trigger=false,raw='';
   let sessionId=null,sessionPlayer='',finished=false,saving=false;
-  let previous=performance.now(),feedbackUntil=0,hitTimes=[],pendingPeek=null;
+  let previous=performance.now(),visualTime=0,feedbackUntil=0,hitTimes=[],pendingPeek=null;
   const pendingKey='jkval-aim-pending-v2-'+$('player').dataset.accountId;
   let pending=[];
   try{pending=JSON.parse(localStorage.getItem(pendingKey)||'[]');if(!Array.isArray(pending))pending=[];}catch{}
@@ -45,22 +46,22 @@ function init(){
   // Audio breve sintetizado: no depende de archivos ni descargas durante la partida.
   let audio;
   function sound(hit=false){try{audio??=new AudioContext();const osc=audio.createOscillator(),gain=audio.createGain();osc.type=hit?'sine':'triangle';osc.frequency.setValueAtTime(hit?950:140,audio.currentTime);osc.frequency.exponentialRampToValueAtTime(hit?600:45,audio.currentTime+.06);gain.gain.setValueAtTime(.035,audio.currentTime);gain.gain.exponentialRampToValueAtTime(.001,audio.currentTime+.08);osc.connect(gain).connect(audio.destination);osc.start();osc.stop(audio.currentTime+.08);}catch{}}
-  const mat=new T.MeshStandardMaterial({color:0x58657a,roughness:.82,metalness:.12,envMapIntensity:.35});
-  const targetMat=new T.MeshStandardMaterial({color:0x8054db,emissive:0x8952ed,emissiveIntensity:3.6,roughness:.38,metalness:.15,envMapIntensity:.4});
+  const mat=new T.MeshStandardMaterial({color:0x263044,roughness:.9,metalness:.05,envMapIntensity:.12});
+  const targetMat=new T.MeshStandardMaterial({color:0x8054db,emissive:0x8952ed,emissiveIntensity:2.6,roughness:.38,metalness:.15,envMapIntensity:.4});
   const headMat=new T.MeshStandardMaterial({color:0xffb082,emissive:0xff8850,emissiveIntensity:1.5,roughness:.45,envMapIntensity:.3});
   const capacity=()=>$('weapon').value==='phantom'?30:25;
   const number=(id,min,max,def)=>{const v=Number($(id).value);return Number.isFinite(v)?clamp(v,min,max):def;};
   const setting=()=>({sens:number('sens',.01,10,.35),dpi:number('dpi',100,32000,800),factor:number('factor',.1,5,1)});
   try {const saved=JSON.parse(localStorage.getItem('jkval-aim-settings')||'{}');for(const id of controls){const el=$(id);if(typeof saved[id]===typeof(el.type==='checkbox'?true:'')){if(el.type==='checkbox')el.checked=saved[id];else el.value=saved[id];}}}catch{}
   for(const id of ['map','mode','weapon','duration']) if(!$(id).value)$(id).selectedIndex=0;
-  function save(){const s=setting();for(const id of ['sens','dpi','factor'])$(id).value=s[id];$('distance').textContent=`${Math.round(s.dpi*s.sens)} eDPI · ${cm360(s.dpi,s.sens).toFixed(1)} cm/360 de referencia`;
+  function save(){const s=setting();for(const id of ['sens','dpi','factor'])$(id).value=s[id];$('distance').textContent=`Giro directo · ${(cameraDelta(1,s.sens,s.factor)*1000).toFixed(2)} mrad/count · ${s.dpi} DPI`; 
     try{localStorage.setItem('jkval-aim-settings',JSON.stringify(Object.fromEntries(controls.map(id=>[id,$(id).type==='checkbox'?$(id).checked:$(id).value]))));}catch{}
   }
   function dispose(group){group.traverse(o=>{o.geometry?.dispose();if(o.material&&! [mat,targetMat,headMat].includes(o.material))o.material.dispose?.();});group.clear();}
   function box(x,y,z,w,h,d,color){const mesh=new T.Mesh(new T.BoxGeometry(w,h,d),color?new T.MeshStandardMaterial({color,roughness:.9}):mat);mesh.position.set(x,y,z);mesh.castShadow=true;mesh.receiveShadow=true;world.add(mesh);return mesh;}
   function build(){
     dispose(world);walls=[];solid=[];targets=[];marks=[];map=maps[$('map').value];
-    const floor=box(0,-.15,0,70,.3,90,0x262f40);walls.push(floor);
+    const floor=box(0,-.15,0,70,.3,90,0x101524);walls.push(floor);
     // Broad, matte lane markings remain legible without a distant line grid.
     for(const x of [-8,0,8]){
       const lane=new T.Mesh(new T.PlaneGeometry(.07,64),new T.MeshStandardMaterial({color:0x465065,roughness:1,envMapIntensity:.15}));
@@ -76,13 +77,13 @@ function init(){
       const body=new T.Mesh(new T.CylinderGeometry(.26,.30,1.15,32),targetMat);body.position.y=.84;body.castShadow=true;group.add(body);
       const head=new T.Mesh(new T.SphereGeometry(.17,24,16),headMat);head.position.y=1.58;head.castShadow=true;group.add(head);
       const base=new T.Mesh(new T.CylinderGeometry(.42,.42,.08,20),new T.MeshStandardMaterial({color:0x222638,roughness:.6,metalness:.3}));base.position.y=.04;group.add(base);
-      const t={group,body,head,x,z,hp:100,respawn:0,visibleSince:null};body.userData.target=t;head.userData.target=t;head.userData.head=true;targets.push(t);world.add(group);
+      const t={group,body,head,x,z,hp:100,respawn:0,popAt:null,phase:Math.random()*Math.PI*2,visibleSince:null};body.userData.target=t;head.userData.target=t;head.userData.head=true;targets.push(t);world.add(group);
     }
     $('map-hint').textContent=map.hint;reset();
   }
   function reset(){if(started&&!finished)finish();sessionId=null;finished=false;$('player').disabled=false;active=false;started=false;trigger=false;keys.clear();document.exitPointerLock?.();
     camera.position.set(...[map.spawn[0],1.65,map.spawn[1]]);yaw=0;pitch=0;velocity.set(0,0,0);shot=0;ammo=capacity();shots=hits=kills=heads=movingShots=elapsed=0;lastShot=-100;reloadEnd=0;hitTimes=[];pendingPeek=null;
-    for(const [i,t] of targets.entries()){t.group.visible=$('mode').value!=='peek'||i===0;t.hp=100;t.respawn=t.group.visible?0:Infinity;t.visibleSince=null;t.group.position.set(t.x,0,t.z);}
+    for(const [i,t] of targets.entries()){t.group.visible=$('mode').value!=='peek'||i===0;t.hp=100;t.popAt=null;t.group.scale.setScalar(1);t.respawn=t.group.visible?0:Infinity;t.visibleSince=null;t.group.position.set(t.x,0,t.z);}
     for(const m of marks){world.remove(m);m.geometry.dispose();m.material.dispose();}marks=[];
     $('message').textContent='Pulsa Comenzar para capturar el mouse. Esc pausa la sesión.';$('start').textContent='COMENZAR';$('feedback').textContent='';$('results').textContent='Tu resumen aparecerá al terminar la sesión.';hud();
   }
@@ -106,7 +107,7 @@ function init(){
     for(const id of controls)$(id).disabled=started&&!finished;
   });
   document.addEventListener('pointerlockerror',()=>{if(!active)$('message').textContent='La captura del mouse fue rechazada. Abre esta página directamente en Chrome o Firefox, fuera de un navegador integrado, y pulsa Comenzar.';});
-  document.addEventListener('mousemove',e=>{if(!active)return;const s=setting();yaw-=turn(e.movementX,s.sens,s.factor);pitch=clamp(pitch-turn(e.movementY,s.sens,s.factor),-1.5,1.5);});
+  document.addEventListener('mousemove',e=>{if(!active)return;const s=setting();yaw-=cameraDelta(e.movementX,s.sens,s.factor);pitch=clamp(pitch-cameraDelta(e.movementY,s.sens,s.factor),-pitchLimit,pitchLimit);});
   document.addEventListener('keydown',e=>{if(!active)return;if(['KeyW','KeyA','KeyS','KeyD','ShiftLeft','ShiftRight','KeyR','Space'].includes(e.code)){e.preventDefault();keys.add(e.code);}if(e.code==='KeyR')reload();});
   document.addEventListener('keyup',e=>keys.delete(e.code));
   canvas.addEventListener('mousedown',e=>{if(e.button!==0)return;if(!active){start();return;}trigger=true;fire();});document.addEventListener('mouseup',()=>trigger=false);
@@ -128,11 +129,11 @@ function init(){
     const spread=$('recoil').checked?(moving?2:shot>2?.2:0)*RAD:0;
     const rotation=new T.Euler(pitch+r.pitch+(Math.random()-.5)*spread,yaw+r.yaw+(Math.random()-.5)*spread,0,'YXZ');
     const dir=new T.Vector3(0,0,-1).applyEuler(rotation);ray.set(camera.position,dir);
-    const objects=[...walls,...targets.filter(t=>t.group.visible).flatMap(t=>[t.body,t.head])];scene.updateMatrixWorld(true);
+    const objects=[...walls,...targets.filter(t=>t.group.visible&&t.popAt===null).flatMap(t=>[t.body,t.head])];scene.updateMatrixWorld(true);
     const result=ray.intersectObjects(objects,false)[0];
-    if(result){const t=result.object.userData.target;if(t){hits++;const head=!!result.object.userData.head;if(head)heads++;t.hp-=head?150:40;
+    if(result){const t=result.object.userData.target;if(t){hits++;const head=!!result.object.userData.head;if(head)heads++;t.hp=0;
       $('feedback').textContent=head?'CABEZA':'IMPACTO';feedbackUntil=elapsed+.25;
-      if(t.hp<=0){kills++;t.group.visible=false;t.respawn=elapsed+.6;if($('mode').value==='peek'){t.respawn=Infinity;const others=targets.filter(o=>o!==t);pendingPeek={target:others[Math.floor(Math.random()*others.length)],at:elapsed+.8};}if(t.visibleSince!==null)hitTimes.push((elapsed-t.visibleSince)*1000);}
+      if(t.hp<=0){kills++;t.popAt=elapsed;t.respawn=elapsed+1;if(t.visibleSince!==null)hitTimes.push((elapsed-t.visibleSince)*1000);}
     }else{
       const dot=new T.Mesh(new T.SphereGeometry(.035,6,4),new T.MeshBasicMaterial({color:0x35242f}));dot.position.copy(result.point).addScaledVector(dir,-.025);world.add(dot);marks.push(dot);if(marks.length>150){const old=marks.shift();world.remove(old);old.geometry.dispose();old.material.dispose();}
     }}
@@ -152,11 +153,40 @@ function init(){
   }
   function resize(){const w=Math.max(1,canvas.clientWidth),h=Math.max(1,canvas.clientHeight);visuals.resize(w,h);camera.aspect=w/h;camera.fov=verticalFov(camera.aspect);camera.updateProjectionMatrix();}
   new ResizeObserver(resize).observe($('stage'));save();build();resize();
-  function frame(now){requestAnimationFrame(frame);const dt=Math.min((now-previous)/1000,.04);previous=now;
-    if(active){elapsed+=dt;move(dt);if(pendingPeek&&elapsed>=pendingPeek.at){pendingPeek.target.respawn=elapsed;pendingPeek=null;}if(reloadEnd&&elapsed>=reloadEnd){ammo=capacity();reloadEnd=0;}
-      for(const t of targets){if(!t.group.visible&&elapsed>=t.respawn){t.group.visible=true;t.hp=100;t.visibleSince=null;}
-        if(t.group.visible&&$('mode').value==='strafe'){const nx=t.x+Math.sin(elapsed*1.8+t.z)*1.3;if(!solid.some(b=>nx>b.min.x-.35&&nx<b.max.x+.35&&t.z>b.min.z-.35&&t.z<b.max.z+.35))t.group.position.x=nx;}
+  function relocate(t){
+    // Random spawn stays inside the map and leaves room for lateral travel.
+    for(let attempt=0;attempt<100;attempt++){
+      const x=map.bounds[0]+Math.random()*(map.bounds[1]-map.bounds[0]);
+      const z=map.bounds[2]+Math.random()*(map.bounds[3]-map.bounds[2]);
+      if(!clearTargetPosition(x,z,map.bounds,solid)||Math.hypot(x-camera.position.x,z-camera.position.z)<4)continue;
+      if(Math.hypot(x-t.x,z-t.z)<2||targets.some(o=>o!==t&&o.group.visible&&Math.hypot(x-o.x,z-o.z)<3.3))continue;
+      const point=new T.Vector3(x,1.2,z),direction=point.clone().sub(camera.position);
+      ray.set(camera.position,direction.clone().normalize());
+      const obstruction=ray.intersectObjects(walls,false)[0];
+      if(obstruction&&obstruction.distance<direction.length())continue;
+      t.x=x;t.z=z;return true;
+    }
+    // Retry next frame if no safe new location was found.
+    return false;
+  }
+  function animateTargets(){
+    for(const t of targets){
+      if(t.popAt!==null){
+        t.group.scale.setScalar(popScale(elapsed-t.popAt));
+        if(elapsed-t.popAt>=.12)t.group.visible=false;
+        if(elapsed>=t.respawn&&relocate(t)){t.popAt=null;t.hp=100;t.group.visible=true;t.group.scale.setScalar(1);t.visibleSince=null;}
+        continue;
       }
+      if(!t.group.visible)continue;
+      const offset=targetOffset(visualTime,t.phase);
+      const x=t.x+offset.x;
+      t.group.position.set(clearTargetPosition(x,t.z,map.bounds,solid,.45)?x:t.x,offset.y,t.z);
+    }
+  }
+  function frame(now){requestAnimationFrame(frame);const dt=Math.min((now-previous)/1000,.04);previous=now;
+    if(active||!started)visualTime+=dt;
+    animateTargets();
+    if(active){elapsed+=dt;move(dt);if(pendingPeek&&elapsed>=pendingPeek.at){pendingPeek.target.respawn=elapsed;pendingPeek=null;}if(reloadEnd&&elapsed>=reloadEnd){ammo=capacity();reloadEnd=0;}
       camera.rotation.set(pitch,yaw,0);scene.updateMatrixWorld(true);
       // Reaction timing starts only once a live target is in view and not behind cover.
       const frustum=new T.Frustum().setFromProjectionMatrix(new T.Matrix4().multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse));
