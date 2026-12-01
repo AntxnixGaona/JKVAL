@@ -42,6 +42,22 @@ def _check(key: str, limit: int, window: float, max_keys: int) -> None:
 
     timeout = max(1, int(window) + 1)
     wk = _window_key(key)
+    # Redis: incrementar y asignar vencimiento como una sola operación.
+    # exists()+incr() puede recrear sin TTL una clave que expire entre ambos.
+    from django.core.cache.backends.redis import RedisCache
+    backend = cache._connections[cache._alias]
+    if isinstance(backend, RedisCache):
+        redis_key = backend.make_key(wk)
+        client = backend._cache.get_client(redis_key, write=True)
+        count = client.eval(
+            "local n = redis.call('INCR', KEYS[1]); "
+            "if redis.call('TTL', KEYS[1]) < 0 then "
+            "redis.call('EXPIRE', KEYS[1], ARGV[1]); end; return n",
+            1, redis_key, timeout,
+        )
+        if int(count) > int(limit):
+            raise RateLimitExceeded(timeout)
+        return
     if cache.add(wk, 1, timeout=timeout):
         return
     try:
@@ -90,3 +106,7 @@ def check_notes_login(request) -> None:
 
 def reset_limits() -> None:
     cache.clear()
+
+
+def check_account(request):
+    _check(f"account:{request.user.pk}", 10, 60, 128)

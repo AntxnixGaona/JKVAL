@@ -75,6 +75,10 @@ def account(request):
     form = PasswordChangeForm(request.user, request.POST or None)
     error = ''
     if request.method == 'POST':
+        try:
+            request_limits.check_account(request)
+        except request_limits.RateLimitExceeded:
+            return page(request, form, 'Mi cuenta', 'Demasiados intentos. Espera un minuto.')
         if request.POST.get('action') == 'delete':
             if request.user.check_password(request.POST.get('current_password', '')) and request.POST.get('confirm_delete') == 'yes':
                 user = request.user

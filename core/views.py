@@ -666,6 +666,8 @@ def training_save(request):
         for key in ('shots', 'hits', 'kills', 'headshots'):
             if type(data[key]) is not int or not 0 <= data[key] <= 1000000:
                 raise ValueError()
+        if type(data['duration']) not in (int, float):
+            raise ValueError()
         duration = float(data['duration'])
         if not math.isfinite(duration) or not 0 < duration <= 86400:
             raise ValueError()
@@ -673,7 +675,7 @@ def training_save(request):
             raise ValueError()
         if data['mode'] not in ('static','peek','strafe','spray') or data['arena'] not in ('range','ascent','bind','haven') or data['weapon'] not in ('vandal','phantom'):
             raise ValueError()
-    except (ValueError, KeyError, TypeError, AttributeError):
+    except (ValueError, KeyError, TypeError, AttributeError, OverflowError):
         return JsonResponse({'error': 'Resultado inválido.'}, status=400)
     fields = {key: data[key] for key in ('mode','arena','weapon','shots','hits','kills','headshots')}
     result, created = TrainingResult.objects.get_or_create(session_id=sid, defaults={**fields, 'player':player, 'user':request.user, 'duration':duration})
