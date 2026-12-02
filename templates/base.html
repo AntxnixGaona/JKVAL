@@ -34,12 +34,12 @@
           <a href="{% url 'core:guias' %}"{% if request.resolver_match.url_name == "guias" %} aria-current="page"{% endif %}><span class="nav__index" aria-hidden="true">02</span>Guías</a>
           <a href="{% url 'core:composiciones' %}"{% if request.resolver_match.url_name == "composiciones" %} aria-current="page"{% endif %}><span class="nav__index" aria-hidden="true">03</span>Combinaciones</a>
           <a href="{% url 'core:rangos' %}"{% if request.resolver_match.url_name == "rangos" %} aria-current="page"{% endif %}><span class="nav__index" aria-hidden="true">04</span>Rangos</a>
-          <a href="{% url 'core:estadisticas' %}"{% if request.resolver_match.url_name == "estadisticas" %} aria-current="page"{% endif %}><span class="nav__index" aria-hidden="true">05</span>Estadísticas</a>
+
 
 
 
           <a href="{% url 'core:aim_trainer' %}"{% if request.resolver_match.url_name == "aim_trainer" %} aria-current="page"{% endif %}><span class="nav__index" aria-hidden="true">07</span>Aim trainer</a>
-          {% if not static_build %}<a href="{% url 'core:practices' %}"{% if request.resolver_match.url_name == "practices" %} aria-current="page"{% endif %}><span class="nav__index" aria-hidden="true">08</span>Prácticas</a>{% endif %}
+          {% if not static_build %}<a href="{% url 'core:aim_statistics' %}">Mis estadísticas</a>{% endif %}
         </nav>
       </details>
 
@@ -69,7 +69,7 @@
         <a href="{% url 'core:guias' %}">Guías</a>
         <a href="{% url 'core:composiciones' %}">Combinaciones</a>
         <a href="{% url 'core:rangos' %}">Rangos</a>
-        <a href="{% url 'core:estadisticas' %}">Estadísticas</a>
+
 
 
 

@@ -12,6 +12,7 @@ urlpatterns = [
     path("aim/login/", aim_accounts.signin, name="aim_login"),
     path("aim/logout/", aim_accounts.signout, name="aim_logout"),
     path("api/entrenamientos/", views.training_save, name="training_save"),
+    path("mis-estadisticas/", views.training_history, name="aim_statistics"),
     path("mi-progreso/", views.training_history, name="training_history"),
     path(
         "favicon.ico",
@@ -31,13 +32,13 @@ urlpatterns = [
     path("combinaciones/", views.composiciones, name="composiciones"),
 
     path("rangos/", views.rangos, name="rangos"),
-    path("estadisticas/", views.estadisticas, name="estadisticas"),
+
 
     # RUTA DEL BUSCADOR
 
     # RUTA DEL TRACKER
 
     path("aim-trainer/", views.aim_trainer, name="aim_trainer"),
-    path("practicas/", views.practices, name="practices"),
+
     path("salud/", views.salud, name="salud"),
 ]

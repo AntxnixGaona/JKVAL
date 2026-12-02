@@ -1,6 +1,20 @@
-{% extends "base.html" %}{% block content %}
-<section class="wrap tracker"><p class="eyebrow">ENTRENAMIENTO / EVOLUCIÓN</p><h1>Tu progreso</h1>
-
-<p>Historial privado de {{ player }}. Compara sesiones del mismo ejercicio, escenario y duración.</p>
-{% if results %}<div class="tracker-metrics"><div><dt>Sesiones consultadas</dt><dd>{{ results|length }}</dd></div><div><dt>Precisión global</dt><dd>{{ accuracy }} %</dd></div><div><dt>Mejor precisión</dt><dd>{{ best }} %</dd></div>{% if change != None %}<div><dt>Última frente a anterior</dt><dd>{{ change }} puntos</dd></div>{% endif %}</div>
-<div class="table-wrap"><table class="tracker-table"><thead><tr><th>Fecha UTC</th><th>Ejercicio / mapa</th><th>Arma</th><th>Tiempo</th><th>Impactos</th><th>Precisión</th><th>Objetivos</th></tr></thead><tbody>{% for r in results %}<tr><td>{{ r.created_at|date:"d/m/Y H:i" }}</td><td>{{ r.mode }} / {{ r.arena }}</td><td>{{ r.weapon }}</td><td>{{ r.duration|floatformat:1 }} s</td><td>{{ r.hits }}/{{ r.shots }}</td><td>{{ r.accuracy }} %</td><td>{{ r.kills }}</td></tr>{% endfor %}</tbody></table></div>{% else %}<p>No hay sesiones guardadas en tu cuenta.</p>{% endif %}<a class="btn btn--primary" href="{% url 'core:aim_trainer' %}">Volver a entrenar</a></section>{% endblock %}
+{% extends "base.html" %}{% load static %}{% block content %}
+<link rel="stylesheet" href="{% static 'css/aim-statistics.css' %}">
+<section class="wrap aim-statistics">
+<p class="eyebrow">AIM TRAINER / HISTORIAL PERSONAL</p><h1>Mis estadísticas</h1>
+<p>Cuenta: <strong>{{ player }}</strong>. Tus sesiones se guardan automáticamente al terminar el tiempo o pulsar «Terminar y guardar».</p>
+<div class="aim-stat-cards">
+<div><span>Sesiones</span><strong>{{ totals.sessions }}</strong></div>
+<div><span>Acierto global</span><strong>{{ accuracy }}%</strong></div>
+<div><span>Impactos / disparos</span><strong>{{ totals.hits|default:0 }} / {{ totals.shots|default:0 }}</strong></div>
+<div><span>Objetivos eliminados</span><strong>{{ totals.kills|default:0 }}</strong></div>
+</div>
+<p class="aim-stat-hint">El acierto global se calcula con todos tus impactos y disparos. Solo tú puedes consultar este historial.</p>
+{% if results %}
+<div class="table-wrap"><table class="tracker-table"><caption>Sesiones de {{ player }}</caption><thead><tr><th>Usuario</th><th>Fecha UTC</th><th>Ejercicio / escenario</th><th>Arma</th><th>Tiempo</th><th>Impactos / disparos</th><th>Acierto</th><th>Objetivos</th><th>Cabeza</th></tr></thead><tbody>
+{% for r in results %}<tr><td>{{ player }}</td><td>{{ r.created_at|date:"d/m/Y H:i" }}</td><td>{{ r.mode }} / {{ r.arena }}</td><td>{{ r.weapon|title }}</td><td>{{ r.duration|floatformat:1 }} s</td><td>{{ r.hits }} / {{ r.shots }}</td><td>{{ r.accuracy }}%</td><td>{{ r.kills }}</td><td>{{ r.headshots }}</td></tr>{% endfor %}
+</tbody></table></div>
+<nav class="aim-stat-pagination" aria-label="Páginas del historial">{% if page.has_previous %}<a class="btn btn--ghost" href="?page={{ page.previous_page_number }}">Anterior</a>{% endif %}<span>Página {{ page.number }} de {{ page.paginator.num_pages }}</span>{% if page.has_next %}<a class="btn btn--ghost" href="?page={{ page.next_page_number }}">Siguiente</a>{% endif %}</nav>
+{% else %}<div class="aim-stat-empty"><h2>Tu primera sesión empieza aquí</h2><p>Termina una sesión del Aim Trainer y aparecerán tus resultados. Si el guardado falla, usa «Reintentar guardado» en el entrenador.</p></div>{% endif %}
+<a class="btn btn--primary" href="{% url 'core:aim_trainer' %}">Ir al Aim Trainer</a>
+</section>{% endblock %}

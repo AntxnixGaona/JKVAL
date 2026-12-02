@@ -23,9 +23,10 @@ class SecurityTests(TestCase):
             self.assertNotIn('_auth_user_id',self.client.session)
         self.assertEqual(User.objects.count(),1)
     def test_stored_xss_and_ssti_render_as_data(self):
-        payload='<svg onload=alert(1)>{{7*7}}'
-        self.client.post('/practicas/',dict(player=payload,exercise='precision',hits=1,attempts=2))
-        r=self.client.get('/practicas/')
+        self.user.username='<svg onload=alert(1)>{{7*7}}'
+        self.user.save()
+        self.client.force_login(self.user)
+        r=self.client.get('/mis-estadisticas/')
         self.assertContains(r,'&lt;svg onload=alert(1)&gt;{{7*7}}')
         self.assertNotContains(r,'<svg onload=alert(1)>')
     def test_reflected_xss_escaped(self):
@@ -39,10 +40,11 @@ class SecurityTests(TestCase):
                 self.assertEqual(self.client.get('/player/buscar/',{'url':url}).status_code,404)
     def test_file_is_not_persisted(self):
         upload=SimpleUploadedFile('payload.html',b'<script>alert(1)</script>',content_type='text/html')
-        r=self.client.post('/practicas/',dict(player='tester',exercise='precision',hits=1,attempts=2,file=upload))
-        self.assertEqual(r.status_code,302)
-        self.assertEqual(PracticeSession.objects.count(),1)
-        self.assertFalse(any(f.get_internal_type() in ('FileField','ImageField') for f in PracticeSession._meta.fields))
+        self.client.force_login(self.user)
+        r=self.client.post('/api/entrenamientos/',{'file':upload})
+        self.assertEqual(r.status_code,400)
+        self.assertFalse(TrainingResult.objects.exists())
+        self.assertEqual(self.client.get('/practicas/').status_code,404)
     def test_unsigned_jwt_cannot_replace_session(self):
         token='eyJhbGciOiJub25lIn0.eyJzdWIiOiIxIn0.'
         r=self.client.post('/api/entrenamientos/',self.payload(),content_type='application/json',HTTP_AUTHORIZATION='Bearer '+token)

@@ -689,11 +689,16 @@ def training_save(request):
 def training_history(request):
     from .models import TrainingResult
     player = request.user.username
-    rows = list(TrainingResult.objects.filter(user=request.user)[:100])
-    total_shots = sum(r.shots for r in rows)
+    from django.core.paginator import Paginator
+    from django.db.models import Sum, Count
+    queryset = TrainingResult.objects.filter(user=request.user).order_by('-created_at','-id')
+    totals = queryset.aggregate(sessions=Count('id'), shots=Sum('shots'), hits=Sum('hits'), kills=Sum('kills'), duration=Sum('duration'))
+    page = Paginator(queryset, 25).get_page(request.GET.get('page'))
+    rows = list(page.object_list)
+    total_shots = totals['shots'] or 0
     return render(request, 'core/training_history.html', {
-        'page_title':'Mi progreso', 'player':player, 'results':rows,
-        'accuracy': round(sum(r.hits for r in rows)*100/total_shots,1) if total_shots else 0,
+        'page_title':'Mis estadísticas', 'player':player, 'results':rows, 'page':page, 'totals':totals,
+        'accuracy': round((totals['hits'] or 0)*100/total_shots,1) if total_shots else 0,
         'best':max((r.accuracy for r in rows),default=0),
         'change':round(rows[0].accuracy-rows[1].accuracy,1) if len(rows)>1 else None,
     })

@@ -11,38 +11,6 @@ from .models import PracticeSession, TrackerMatch, TrackerPlayer, TrackerPlayerM
 from .services import request_limits
 
 
-class PracticeSessionTests(TestCase):
-    def test_form_saves_and_result_survives_new_request(self):
-        response = self.client.post(reverse("core:practices"), {
-            "player": "Prueba JKVAL", "exercise": "precision",
-            "hits": 18, "attempts": 25,
-        })
-        self.assertRedirects(response, reverse("core:practices") + "?guardado=1")
-        self.assertEqual(PracticeSession.objects.count(), 1)
-        page = self.client.get(reverse("core:practices"))
-        self.assertContains(page, "Prueba JKVAL")
-        self.assertContains(page, "72,0 %")
-
-    def test_hits_cannot_exceed_attempts(self):
-        response = self.client.post(reverse("core:practices"), {
-            "player": "Prueba JKVAL", "exercise": "precision",
-            "hits": 26, "attempts": 25,
-        })
-        self.assertEqual(response.status_code, 200)
-        self.assertContains(response, "Los aciertos no pueden superar los intentos")
-        self.assertFalse(PracticeSession.objects.exists())
-
-    def test_sessions_are_isolated_by_browser_session(self):
-        other = self.client_class()
-        self.client.post(reverse("core:practices"), {
-            "player": "Alice", "exercise": "precision", "hits": 8, "attempts": 10,
-        })
-        other.post(reverse("core:practices"), {
-            "player": "Bob", "exercise": "precision", "hits": 5, "attempts": 10,
-        })
-        page = other.get(reverse("core:practices"))
-        self.assertContains(page, "Bob")
-        self.assertNotContains(page, "Alice")
 from .services import stats_calculator, tracker_service
 from .services.valorant_api import (
     AccountNotFound,
@@ -257,7 +225,7 @@ class HomeTests(TestCase):
 
 class PagesTests(TestCase):
     def test_placeholder_and_legal_pages(self):
-        for name in ["guias", "estadisticas",  "fuentes", "privacidad", "terminos", "aviso_legal"]:
+        for name in ["guias",  "fuentes", "privacidad", "terminos", "aviso_legal"]:
             with self.subTest(name=name):
                 response = self.client.get(reverse(f"core:{name}"))
                 self.assertEqual(response.status_code, 200)

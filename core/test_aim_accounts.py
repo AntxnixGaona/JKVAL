@@ -48,3 +48,30 @@ class AimAccountsTests(TestCase):
         self.assertTrue(User.objects.filter(pk=user.pk).exists())
         self.client.post('/aim/cuenta/',{'action':'delete','current_password':'Changed-pass-827!','confirm_delete':'yes'})
         self.assertFalse(User.objects.filter(pk=user.pk).exists())
+
+    def test_new_statistics_section_is_private_and_uses_weighted_accuracy(self):
+        import uuid
+        user=User.objects.create_user('statsowner')
+        other=User.objects.create_user('statsother')
+        for owner,hits,shots in [(user,1,2),(user,9,10),(other,100,100)]:
+            TrainingResult.objects.create(user=owner,player=owner.username,session_id=uuid.uuid4(),mode='static',arena='range',weapon='vandal',shots=shots,hits=hits,kills=0,headshots=0,duration=60)
+        self.assertEqual(self.client.get('/mis-estadisticas/').status_code,302)
+        self.client.force_login(user)
+        response=self.client.get('/mis-estadisticas/?player=statsother')
+        self.assertContains(response,'statsowner')
+        self.assertNotContains(response,'statsother')
+        self.assertEqual(response.context['accuracy'],83.3)
+        self.assertEqual(response.context['totals']['sessions'],2)
+        self.assertEqual(self.client.get('/practicas/').status_code,404)
+        self.assertEqual(self.client.get('/estadisticas/').status_code,404)
+        self.assertContains(self.client.get('/'),'Mis estadísticas')
+
+    def test_statistics_pagination_keeps_all_time_totals(self):
+        import uuid
+        user=User.objects.create_user('pageduser')
+        TrainingResult.objects.bulk_create([TrainingResult(user=user,player=user.username,session_id=uuid.uuid4(),mode='static',arena='range',weapon='vandal',shots=2,hits=1,kills=1,headshots=0,duration=60) for _ in range(26)])
+        self.client.force_login(user)
+        response=self.client.get('/mis-estadisticas/?page=2')
+        self.assertEqual(len(response.context['results']),1)
+        self.assertEqual(response.context['totals']['sessions'],26)
+        self.assertEqual(response.context['accuracy'],50)

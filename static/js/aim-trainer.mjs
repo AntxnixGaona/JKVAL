@@ -30,14 +30,14 @@ function init(){
   let pending=[];
   try{pending=JSON.parse(localStorage.getItem(pendingKey)||'[]');if(!Array.isArray(pending))pending=[];}catch{}
   function storePending(){try{localStorage.setItem(pendingKey,JSON.stringify(pending));}catch{$('save-status').textContent='Almacenamiento local no disponible. Mantén esta página abierta hasta guardar.';}}
-  function historyLink(){const link=$('history');if(link)link.href='/mi-progreso/';}
+  function historyLink(){const link=$('history');if(link)link.href='/mis-estadisticas/';}
   $('player').addEventListener('input',historyLink);historyLink();
   async function flush(){
     if(saving||!pending.length)return;
     const config=$('save-config');if(!config){$('save-status').textContent='Resultado pendiente en este navegador. El guardado requiere abrir la aplicación Django.';return;}
     saving=true;$('save-status').textContent='Guardando resultados…';
     try{while(pending.length){const response=await fetch(config.dataset.url,{method:'POST',headers:{'Content-Type':'application/json','X-CSRFToken':config.querySelector('input').value},body:JSON.stringify(pending[0])});if(!response.ok)throw new Error();pending.shift();storePending();}
-      $('save-status').textContent='Resultados guardados. Consulta tu progreso.';$('retry').hidden=true;
+      $('save-status').textContent='Sesión guardada en tu cuenta. Consulta Mis estadísticas.';$('retry').hidden=true;if(finished)$('message').textContent=`Sesión guardada para ${$('player').value}. Consulta Mis estadísticas.`;
     }catch{$('save-status').textContent='No se pudo guardar. Resultado pendiente; vuelve a intentarlo.';$('retry').hidden=false;}
     finally{saving=false;}
   }
