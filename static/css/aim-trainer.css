@@ -25,3 +25,20 @@ body:has(.aim-page)::after{display:none}
 .aim-minimap{top:100px}
 .aim-message{inset:auto 12% 18px;font-size:14px;background:#080d19d9;border-color:#34415b;padding:12px}
 @media(max-width:480px){.aim-hud{left:8px;right:8px;font-size:18px;gap:4px}.aim-hud span{min-width:0;padding:8px}.aim-hud span::before{font-size:10px}.aim-message{inset:auto 5% 12px}}
+
+/* Tactical courtyard HUD: compact score strip, ammunition at lower right. */
+.aim-stage{background:#99bdd5;border-color:#697b82}
+.aim-hud{inset:12px 20px 16px;justify-content:center;gap:2px}
+.aim-hud span{min-width:85px;padding:6px 14px;background:#17252ecc;border:0;border-bottom:2px solid #e6eee888;align-self:flex-start;color:#fff;font-size:23px}
+#aim-score{order:-1;background:#358e82db;border-color:#76e3cf}
+#aim-clock{background:#28323cdb}
+#aim-ammo{position:absolute;right:0;bottom:0;min-width:130px;font-size:28px;text-align:left;background:#1c2936dc;border-bottom:2px solid #c4dce8}
+.aim-hud span::before{font-size:10px;color:#e8eef0;letter-spacing:.13em}
+.aim-crosshair::before,.aim-crosshair::after{background:#e8ffff;box-shadow:0 0 2px #17212a}
+.aim-minimap{top:16px;right:auto;left:16px;opacity:.65;width:90px!important;height:90px!important}
+.aim-message{inset:auto 22% 18px;background:#1c2936dd;border-color:#94a7b177;color:#fff}
+@media(max-width:480px){.aim-minimap{display:none}.aim-message{inset:auto 5% 82px}.aim-hud{left:12px;right:12px}}
+
+#aim-accuracy{position:absolute;left:0;bottom:0;min-width:140px;text-align:left;background:#1c2936eb;border-bottom:2px solid #76e3cf;color:#b9ffee;font-size:25px}
+#aim-accuracy::before{content:'ACIERTO · IMPACTOS / DISPAROS';font-size:10px;color:#fff}
+@media(max-width:480px){#aim-accuracy{font-size:20px;min-width:120px}#aim-accuracy::before{font-size:9px}}

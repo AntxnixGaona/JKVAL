@@ -1,4 +1,5 @@
-import {cameraDelta,pitchLimit,targetOffset,popScale,clearTargetPosition} from './aim-targets.mjs';
+import {tileTexture,decorateCourtyard,makeDummy,buildRifle} from './aim-art.mjs';
+import {cameraDelta,pitchLimit,targetOffset,popScale,clearTargetPosition,accuracyPercent,walkingPose} from './aim-targets.mjs';
 import {createVisuals} from './aim-visuals.mjs';
 import * as T from '../vendor/three.module.js';
 import {RAD,clamp,verticalFov,recoil,maps} from './aim-core.mjs';
@@ -8,13 +9,16 @@ let renderer;
 try {renderer=new T.WebGLRenderer({canvas,antialias:true});} catch { $('message').textContent='No se pudo iniciar WebGL. Prueba un navegador con aceleración gráfica.'; $('start').disabled=true; }
 if(renderer) init();
 function init(){
+  const accuracy=document.createElement('span');accuracy.id='aim-accuracy';accuracy.setAttribute('aria-label','Porcentaje de acierto');
+  document.querySelector('.aim-hud').append(accuracy);
+
   const scene=new T.Scene();
   const camera=new T.PerspectiveCamera(70,1,.05,120);camera.rotation.order='YXZ';scene.add(camera);
   const visuals=createVisuals(renderer,scene,camera);
   window.addEventListener('pagehide',event=>{if(!event.persisted)visuals.dispose();});
   const gun=new T.Group();camera.add(gun);gun.position.set(.25,-.24,-.48);gun.scale.setScalar(.75);
-  const muzzle=new T.Mesh(new T.SphereGeometry(.04,8,6),new T.MeshBasicMaterial({color:0xffcc77}));muzzle.position.set(0,.02,-.44);gun.add(muzzle);muzzle.visible=false;
-  for(const [w,h,d,x,y,z] of [[.10,.09,.38,0,0,0],[.035,.035,.25,0,.02,-.3],[.07,.15,.08,0,-.10,.06]]){const part=new T.Mesh(new T.BoxGeometry(w,h,d),new T.MeshStandardMaterial({color:0x343048,roughness:.6}));part.position.set(x,y,z);gun.add(part);}
+  const muzzle=new T.Mesh(new T.SphereGeometry(.04,8,6),new T.MeshBasicMaterial({color:0xffcc77}));muzzle.position.set(0,.025,-.80);gun.add(muzzle);muzzle.visible=false;
+  buildRifle(gun);
   const world=new T.Group();scene.add(world);const ray=new T.Raycaster();
   const desiredVelocity=new T.Vector3();const keys=new Set();let walls=[],solid=[],targets=[],marks=[],map,shot=0,ammo=25,shots=0,hits=0,kills=0,heads=0,movingShots=0;
   let yaw=0,pitch=0,velocity=new T.Vector3(),elapsed=0,lastShot=-100,reloadEnd=0,active=false,started=false,trigger=false,raw='';
@@ -46,38 +50,32 @@ function init(){
   // Audio breve sintetizado: no depende de archivos ni descargas durante la partida.
   let audio;
   function sound(hit=false){try{audio??=new AudioContext();const osc=audio.createOscillator(),gain=audio.createGain();osc.type=hit?'sine':'triangle';osc.frequency.setValueAtTime(hit?950:140,audio.currentTime);osc.frequency.exponentialRampToValueAtTime(hit?600:45,audio.currentTime+.06);gain.gain.setValueAtTime(.035,audio.currentTime);gain.gain.exponentialRampToValueAtTime(.001,audio.currentTime+.08);osc.connect(gain).connect(audio.destination);osc.start();osc.stop(audio.currentTime+.08);}catch{}}
-  const mat=new T.MeshStandardMaterial({color:0x263044,roughness:.9,metalness:.05,envMapIntensity:.12});
+  const mat=new T.MeshStandardMaterial({color:0xc6ad88,roughness:.95,metalness:0,envMapIntensity:.25});
   const targetMat=new T.MeshStandardMaterial({color:0x8054db,emissive:0x8952ed,emissiveIntensity:2.6,roughness:.38,metalness:.15,envMapIntensity:.4});
   const headMat=new T.MeshStandardMaterial({color:0xffb082,emissive:0xff8850,emissiveIntensity:1.5,roughness:.45,envMapIntensity:.3});
+  const paving=tileTexture(renderer);
   const capacity=()=>$('weapon').value==='phantom'?30:25;
   const number=(id,min,max,def)=>{const v=Number($(id).value);return Number.isFinite(v)?clamp(v,min,max):def;};
   const setting=()=>({sens:number('sens',.01,10,.35),dpi:number('dpi',100,32000,800),factor:number('factor',.1,5,1)});
   try {const saved=JSON.parse(localStorage.getItem('jkval-aim-settings')||'{}');for(const id of controls){const el=$(id);if(typeof saved[id]===typeof(el.type==='checkbox'?true:'')){if(el.type==='checkbox')el.checked=saved[id];else el.value=saved[id];}}}catch{}
   for(const id of ['map','mode','weapon','duration']) if(!$(id).value)$(id).selectedIndex=0;
-  function save(){const s=setting();for(const id of ['sens','dpi','factor'])$(id).value=s[id];$('distance').textContent=`Giro directo · ${(cameraDelta(1,s.sens,s.factor)*1000).toFixed(2)} mrad/count · ${s.dpi} DPI`; 
+  function save(){const s=setting();for(const id of ['sens','dpi','factor'])$(id).value=s[id];$('distance').textContent=`Giro directo · ${(cameraDelta(1,s.sens,s.factor)*1000).toFixed(2)} mrad/count · ${s.dpi} DPI`;
     try{localStorage.setItem('jkval-aim-settings',JSON.stringify(Object.fromEntries(controls.map(id=>[id,$(id).type==='checkbox'?$(id).checked:$(id).value]))));}catch{}
   }
   function dispose(group){group.traverse(o=>{o.geometry?.dispose();if(o.material&&! [mat,targetMat,headMat].includes(o.material))o.material.dispose?.();});group.clear();}
   function box(x,y,z,w,h,d,color){const mesh=new T.Mesh(new T.BoxGeometry(w,h,d),color?new T.MeshStandardMaterial({color,roughness:.9}):mat);mesh.position.set(x,y,z);mesh.castShadow=true;mesh.receiveShadow=true;world.add(mesh);return mesh;}
   function build(){
     dispose(world);walls=[];solid=[];targets=[];marks=[];map=maps[$('map').value];
-    const floor=box(0,-.15,0,70,.3,90,0x101524);walls.push(floor);
-    // Broad, matte lane markings remain legible without a distant line grid.
-    for(const x of [-8,0,8]){
-      const lane=new T.Mesh(new T.PlaneGeometry(.07,64),new T.MeshStandardMaterial({color:0x465065,roughness:1,envMapIntensity:.15}));
-      lane.rotation.x=-Math.PI/2;lane.position.set(x,.006,-5);world.add(lane);
-    }
-    for(const b of map.boxes){const wall=box(...b);walls.push(wall);solid.push(new T.Box3().setFromObject(wall));
-      const edge=new T.LineSegments(new T.EdgesGeometry(wall.geometry),new T.LineBasicMaterial({color:0x414d62}));edge.position.copy(wall.position);world.add(edge);}
+    const floor=box(0,-.15,0,70,.3,90,0xffffff);floor.material.map=paving;floor.material.roughness=1;walls.push(floor);
+    for(const b of map.boxes){const wall=box(...b);walls.push(wall);solid.push(new T.Box3().setFromObject(wall));}
+    decorateCourtyard(world,map.boxes);
     if($('mode').value==='spray'){
       const board=box(map.spawn[0],2,map.spawn[1]-12,7,4,.2,0xeeeeee);walls.push(board);
       const dot=new T.Mesh(new T.RingGeometry(.06,.12,32),new T.MeshBasicMaterial({color:0x6f49c8,side:T.DoubleSide}));dot.position.set(map.spawn[0],1.65,map.spawn[1]-11.88);world.add(dot);
     }else for(const [x,z] of map.targets){
-      const group=new T.Group();group.position.set(x,0,z);
-      const body=new T.Mesh(new T.CylinderGeometry(.26,.30,1.15,32),targetMat);body.position.y=.84;body.castShadow=true;group.add(body);
-      const head=new T.Mesh(new T.SphereGeometry(.17,24,16),headMat);head.position.y=1.58;head.castShadow=true;group.add(head);
-      const base=new T.Mesh(new T.CylinderGeometry(.42,.42,.08,20),new T.MeshStandardMaterial({color:0x222638,roughness:.6,metalness:.3}));base.position.y=.04;group.add(base);
-      const t={group,body,head,x,z,hp:100,respawn:0,popAt:null,phase:Math.random()*Math.PI*2,visibleSince:null};body.userData.target=t;head.userData.target=t;head.userData.head=true;targets.push(t);world.add(group);
+      const {group,body,head,hitMeshes,limbs}=makeDummy();group.position.set(x,0,z);
+      const t={group,body,head,hitMeshes,limbs,x,z,hp:100,respawn:0,popAt:null,phase:Math.random()*Math.PI*2,visibleSince:null};
+      for(const mesh of hitMeshes)mesh.userData.target=t;head.userData.head=true;targets.push(t);world.add(group);
     }
     $('map-hint').textContent=map.hint;reset();
   }
@@ -87,7 +85,7 @@ function init(){
     for(const m of marks){world.remove(m);m.geometry.dispose();m.material.dispose();}marks=[];
     $('message').textContent='Pulsa Comenzar para capturar el mouse. Esc pausa la sesión.';$('start').textContent='COMENZAR';$('feedback').textContent='';$('results').textContent='Tu resumen aparecerá al terminar la sesión.';hud();
   }
-  function hud(){const duration=Number($('duration').value);$('clock').textContent=duration?`${Math.ceil(Math.max(0,duration-elapsed))} s`:`${Math.floor(elapsed)} s`;$('score').textContent=`${kills} objetivos`;$('ammo').textContent=reloadEnd?'Recargando…':`${ammo} / ${capacity()}`;}
+  function hud(){$('accuracy').textContent=`${accuracyPercent(hits,shots)}% · ${hits}/${shots}`;const duration=Number($('duration').value);$('clock').textContent=duration?`${Math.ceil(Math.max(0,duration-elapsed))} s`:`${Math.floor(elapsed)} s`;$('score').textContent=`${kills} objetivos`;$('ammo').textContent=reloadEnd?'Recargando…':`${ammo} / ${capacity()}`;}
   function summary(){const mean=hitTimes.length?Math.round(hitTimes.reduce((a,b)=>a+b,0)/hitTimes.length):null;
     $('results').textContent=`${shots} disparos · ${hits} impactos · ${shots?Math.round(hits/shots*100):0}% precisión · ${kills} objetivos · ${heads} impactos a cabeza · ${movingShots} disparos en movimiento${mean!==null?' · '+mean+' ms desde objetivo visible hasta eliminación':''}. Tiempo activo: ${elapsed.toFixed(1)} s.`;
   }
@@ -129,7 +127,7 @@ function init(){
     const spread=$('recoil').checked?(moving?2:shot>2?.2:0)*RAD:0;
     const rotation=new T.Euler(pitch+r.pitch+(Math.random()-.5)*spread,yaw+r.yaw+(Math.random()-.5)*spread,0,'YXZ');
     const dir=new T.Vector3(0,0,-1).applyEuler(rotation);ray.set(camera.position,dir);
-    const objects=[...walls,...targets.filter(t=>t.group.visible&&t.popAt===null).flatMap(t=>[t.body,t.head])];scene.updateMatrixWorld(true);
+    const objects=[...walls,...targets.filter(t=>t.group.visible&&t.popAt===null).flatMap(t=>t.hitMeshes)];scene.updateMatrixWorld(true);
     const result=ray.intersectObjects(objects,false)[0];
     if(result){const t=result.object.userData.target;if(t){hits++;const head=!!result.object.userData.head;if(head)heads++;t.hp=0;
       $('feedback').textContent=head?'CABEZA':'IMPACTO';feedbackUntil=elapsed+.25;
@@ -180,7 +178,10 @@ function init(){
       if(!t.group.visible)continue;
       const offset=targetOffset(visualTime,t.phase);
       const x=t.x+offset.x;
-      t.group.position.set(clearTargetPosition(x,t.z,map.bounds,solid,.45)?x:t.x,offset.y,t.z);
+      const pose=walkingPose(visualTime,t.phase);
+      t.group.position.set(clearTargetPosition(x,t.z,map.bounds,solid,.45)?x:t.x,pose.bob,t.z);
+      for(const {hip,shoulder,side} of t.limbs){hip.rotation.z=side*pose.stride;shoulder.rotation.z=-side*pose.stride*.8;}
+      t.body.rotation.z=Math.sin(visualTime*3.5+t.phase)*.035;
     }
   }
   function frame(now){requestAnimationFrame(frame);const dt=Math.min((now-previous)/1000,.04);previous=now;
