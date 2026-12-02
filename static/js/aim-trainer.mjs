@@ -1,3 +1,4 @@
+import {setupFullscreen} from './aim-fullscreen.mjs';
 import {tileTexture,decorateCourtyard,makeDummy,buildRifle} from './aim-art.mjs';
 import {cameraDelta,pitchLimit,targetOffset,popScale,clearTargetPosition,accuracyPercent,walkingPose} from './aim-targets.mjs';
 import {createVisuals} from './aim-visuals.mjs';
@@ -5,6 +6,7 @@ import * as T from '../vendor/three.module.js';
 import {RAD,clamp,verticalFov,recoil,maps} from './aim-core.mjs';
 const $=id=>document.getElementById('aim-'+id), canvas=$('canvas');
 const controls=['map','mode','weapon','sens','dpi','factor','recoil','duration'];
+setupFullscreen($('stage'),$('fullscreen'));
 let renderer;
 try {renderer=new T.WebGLRenderer({canvas,antialias:true});} catch { $('message').textContent='No se pudo iniciar WebGL. Prueba un navegador con aceleración gráfica.'; $('start').disabled=true; }
 if(renderer) init();
@@ -138,7 +140,7 @@ function init(){
     sound(!!result?.object.userData.target);shot++;hud();
   }
   $('start').addEventListener('click',start);$('reset').addEventListener('click',reset);
-  $('fullscreen').addEventListener('click',async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else await $('stage').requestFullscreen();}catch{$('message').textContent='Pantalla completa no disponible en este navegador.';}});
+
   for(const id of controls)$(id).addEventListener('change',()=>{save();build();});
   function minimap(){
     const c=$('minimap').getContext('2d');if(!c)return;

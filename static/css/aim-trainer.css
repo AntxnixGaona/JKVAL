@@ -42,3 +42,10 @@ body:has(.aim-page)::after{display:none}
 #aim-accuracy{position:absolute;left:0;bottom:0;min-width:140px;text-align:left;background:#1c2936eb;border-bottom:2px solid #76e3cf;color:#b9ffee;font-size:25px}
 #aim-accuracy::before{content:'ACIERTO · IMPACTOS / DISPAROS';font-size:10px;color:#fff}
 @media(max-width:480px){#aim-accuracy{font-size:20px;min-width:120px}#aim-accuracy::before{font-size:9px}}
+
+.aim-fullscreen-toggle{position:absolute;right:14px;top:14px;z-index:4;padding:10px 14px;min-height:44px;border:1px solid #a5c4cc;background:#152630ed;color:#fff;font:600 13px 'Chakra Petch',sans-serif;cursor:pointer;border-radius:4px}
+.aim-fullscreen-toggle:focus-visible{outline:3px solid #74ffe0;outline-offset:3px}
+body.aim-expanded{overflow:hidden}
+.aim-stage.aim-stage--expanded{position:fixed!important;inset:0!important;width:100vw!important;height:100dvh!important;min-height:0!important;max-height:none!important;z-index:2147483647!important;margin:0!important;border:0;border-radius:0}
+.aim-stage:fullscreen,.aim-stage:-webkit-full-screen{width:100vw;height:100dvh;min-height:0;border:0;border-radius:0}
+@media(max-width:600px){.aim-fullscreen-toggle{top:90px;right:8px;font-size:11px;padding:8px}}
